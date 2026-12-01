@@ -5,6 +5,7 @@
   import { models } from '../../../wailsjs/go/models';
   import { verifyAndRun } from '../stores/auth';
   import { draftGuard, markDraftSaved, requestNavigation, dirty, saving } from '../stores/draft';
+  import Clock from '../components/Clock.svelte';
 
   export let presentation = false;
   export let initialDate = '';
@@ -58,7 +59,11 @@
 <div class="page adaptive-page exam-page" class:presentation>
   <div class="heading">
     <div><h2 class="page-title">期中考</h2><p class="description">{presentation ? date : '按日期安排考試或自習，時間沿用設定中的每節上課時間。'}</p></div>
-    {#if !presentation}<button class="btn-primary" disabled={!ready || $saving} on:click={() => requestNavigation(() => onDisplay(date))}><Monitor size={16} /> 獨立展示</button>{/if}
+    {#if presentation}
+      <Clock presentation />
+    {:else}
+      <button class="btn-primary" disabled={!ready || $saving} on:click={() => requestNavigation(() => onDisplay(date))}><Monitor size={16} /> 獨立展示</button>
+    {/if}
   </div>
   {#if !presentation}
     <div class="date-picker"><label for="exam-date">考試日期</label><input id="exam-date" type="date" value={date} disabled={$saving} on:change={(event) => { const next = event.currentTarget.value; event.currentTarget.value = date; changeDate(next); }} /></div>

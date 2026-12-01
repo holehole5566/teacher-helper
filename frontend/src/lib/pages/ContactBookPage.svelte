@@ -4,6 +4,7 @@
   import { GetDailyDates, GetDailyOverview, SaveContactBook } from '../../../wailsjs/go/main/App';
   import { draftGuard, markDraftSaved, requestNavigation, dirty, saving } from '../stores/draft';
   import HistoryNav from '../components/HistoryNav.svelte';
+  import Clock from '../components/Clock.svelte';
   export let presentation = false;
   export let initialDate = '';
   export let onDisplay: (date: string) => void = () => {};
@@ -70,7 +71,11 @@
 <div class="page adaptive-page contact-page" class:presentation>
   <div class="heading">
     <div><h2 class="page-title">聯絡簿</h2><p class="description">{presentation ? date : '每日聯絡事項與下個上課日複習考，保留最近七個日曆天。'}</p></div>
-    {#if !presentation}<button class="btn-primary" disabled={!ready || !loaded || $saving} on:click={() => requestNavigation(() => onDisplay(date))}><Monitor size={16} /> 獨立展示</button>{/if}
+    {#if presentation}
+      <Clock presentation />
+    {:else}
+      <button class="btn-primary" disabled={!ready || !loaded || $saving} on:click={() => requestNavigation(() => onDisplay(date))}><Monitor size={16} /> 獨立展示</button>
+    {/if}
   </div>
   <HistoryNav {dates} {date} busy={!ready || $saving} onChange={changeDate} />
   {#if error}<p class="error" role="alert">{error}</p>{/if}

@@ -15,6 +15,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	stdruntime "runtime"
 	"sort"
 	"strings"
 	"sync"
@@ -457,10 +458,16 @@ func (a *App) SetFullscreen(enabled bool) {
 	if enabled {
 		runtime.WindowUnminimise(a.ctx)
 		runtime.WindowShow(a.ctx)
-		runtime.WindowSetAlwaysOnTop(a.ctx, true)
+		// Setting AlwaysOnTop on macOS promotes the window to NSFloatingWindowLevel,
+		// which prevents NSWindow.toggleFullScreen from entering native fullscreen.
+		if stdruntime.GOOS != "darwin" {
+			runtime.WindowSetAlwaysOnTop(a.ctx, true)
+		}
 		runtime.WindowFullscreen(a.ctx)
 	} else {
-		runtime.WindowSetAlwaysOnTop(a.ctx, false)
+		if stdruntime.GOOS != "darwin" {
+			runtime.WindowSetAlwaysOnTop(a.ctx, false)
+		}
 		runtime.WindowUnfullscreen(a.ctx)
 	}
 }

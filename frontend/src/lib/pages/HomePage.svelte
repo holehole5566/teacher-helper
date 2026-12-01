@@ -2,6 +2,7 @@
   import { onMount, onDestroy } from 'svelte';
   import StudentPicker from '../components/StudentPicker.svelte';
   import HistoryNav from '../components/HistoryNav.svelte';
+  import Clock from '../components/Clock.svelte';
   import { GetDailyOverview, GetDailyDates, SaveDailyAssignments } from '../../../wailsjs/go/main/App';
   import { RotateCcw, PartyPopper, BookOpen, Brush, UtensilsCrossed, FileText } from 'lucide-svelte';
 
@@ -17,7 +18,6 @@
   let busy = false;
   let touchX = 0;
   let touchY = 0;
-  let clock = '';
   $: historical = date !== today;
   const periodLabels = ['1', '2', '3', '4', '午休', '5', '6', '7'];
 
@@ -84,7 +84,6 @@
   function updateCurrentPeriod() {
     const now = new Date();
     const nowMin = now.getHours() * 60 + now.getMinutes();
-    clock = now.toLocaleTimeString('zh-TW', { hour12: false });
     currentPeriod = -1;
     if (date !== today) return;
     for (let i = periodTimes.length - 1; i >= 0; i--) {
@@ -161,11 +160,11 @@
   <div class="date-header">
     <h2 class="page-title">{historical ? '歷史總覽' : '今日總覽'}</h2>
     <span class="date-display">{displayDate}</span>
-    {#if presentation}<span class="clock">{clock}</span>{/if}
     {#if historical}<span class="badge badge-muted">歷史快照・唯讀</span>{/if}
     {#if !historical && !presentation && (dutyModified || lunchModified)}
       <button class="btn-outline btn-sm" disabled={busy} on:click={() => persist([], [], true)}><RotateCcw size={14} /> 重設排程</button>
     {/if}
+    <div class="header-clock"><Clock {presentation} /></div>
   </div>
 
   {#if error}<p class="error-message" role="alert">{error}</p>{/if}
@@ -317,7 +316,7 @@
   @media(max-width:700px) { .daily-notices { grid-template-columns:minmax(0, 1fr); } }
   @container workspace (max-width:800px) { .daily-notices { grid-template-columns:minmax(0, 1fr); } }
   .error-message { color:#b91c1c; padding:12px 0; }
-  .clock { margin-left:auto; font-variant-numeric:tabular-nums; }
+  .header-clock { margin-inline-start: auto; display: flex; align-items: center; }
   .presentation { font-size: calc(var(--ui-font, 14px) * 20 / 14); }
   .presentation .home-grid { grid-template-columns:minmax(0, 0.7fr) minmax(280px, 1.3fr); }
   .presentation .subject, .presentation .name, .presentation .student-name { font-size: calc(var(--ui-font, 14px) * 22 / 14); }
@@ -326,7 +325,7 @@
   @media(max-width:700px) { .presentation .home-grid { grid-template-columns:1fr; } }
   .date-header {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     flex-wrap:wrap;
     gap: 16px;
     margin-bottom: 20px;
