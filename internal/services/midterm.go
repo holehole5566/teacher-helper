@@ -37,6 +37,7 @@ func (dh *DataHandler) SaveMidtermExam(record models.MidtermExam) error {
 	for i := range record.Subjects {
 		record.Subjects[i] = strings.TrimSpace(record.Subjects[i])
 	}
+	record.Notes = strings.TrimSpace(record.Notes)
 	dh.mu.Lock()
 	defer dh.mu.Unlock()
 	config, err := dh.loadConfigUnsafe()

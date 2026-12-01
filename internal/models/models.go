@@ -78,4 +78,5 @@ type MidtermExam struct {
 	Subjects [8]string `json:"subjects"`
 	Expected *int      `json:"expected"`
 	Actual   *int      `json:"actual"`
+	Notes    string    `json:"notes,omitempty"`
 }
