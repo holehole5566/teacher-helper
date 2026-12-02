@@ -169,13 +169,21 @@ jobs:
 
   release:
     name: Create GitHub Release
-    if: github.ref_type == 'tag'
+    if: >-
+      !cancelled() &&
+      github.ref_type == 'tag' &&
+      needs.build-windows.result == 'success' &&
+      needs.build-linux.result == 'success'
     needs:
       - build-windows
       - build-linux
       - build-macos
     runs-on: ubuntu-latest
     steps:
+      - name: Warn if macOS build was skipped or failed
+        if: needs.build-macos.result != 'success'
+        run: echo "::warning::macOS build did not succeed (${{ needs.build-macos.result }}); publishing release without macOS asset."
+
       - name: Download build artifacts
         uses: actions/download-artifact@v4
         with:
