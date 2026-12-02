@@ -18,6 +18,11 @@ func TestMidtermPersistenceAndValidation(t *testing.T) {
 		Expected: &expected,
 		Actual:   &actual,
 		Notes:    "  1. 不可交談\n2. 考卷反蓋  ",
+		Absents: []models.MidtermAbsent{
+			{Seat: " 5 ", Reason: " 病假 "},
+			{Seat: "  ", Reason: ""},
+			{Seat: "12", Reason: ""},
+		},
 	}
 	if err := dh.SaveMidtermExam(record); err != nil {
 		t.Fatal(err)
@@ -36,8 +41,11 @@ func TestMidtermPersistenceAndValidation(t *testing.T) {
 	if got.Subjects[0] != "國語" || got.Subjects[1] != "自習" || got.Expected == nil || *got.Expected != 30 || got.Actual == nil || *got.Actual != 28 || got.Notes != "1. 不可交談\n2. 考卷反蓋" {
 		t.Fatalf("unexpected record: %+v", got)
 	}
+	if len(got.Absents) != 2 || got.Absents[0].Seat != "5" || got.Absents[0].Reason != "病假" || got.Absents[1].Seat != "12" || got.Absents[1].Reason != "" {
+		t.Fatalf("unexpected absents: %+v", got.Absents)
+	}
 	empty, err := reopened.GetMidtermExam("2026-11-12")
-	if err != nil || empty.Expected != nil || empty.Actual != nil || empty.Date != "2026-11-12" || empty.Notes != "" {
+	if err != nil || empty.Expected != nil || empty.Actual != nil || empty.Date != "2026-11-12" || empty.Notes != "" || len(empty.Absents) != 0 {
 		t.Fatalf("unexpected empty record: %+v, %v", empty, err)
 	}
 	negative, excess := -1, 31

@@ -72,11 +72,18 @@ type TodayDutyResult struct {
 	LunchAssignments []LunchAssignment `json:"lunchAssignments"`
 }
 
+// MidtermAbsent records an absent student's seat number and reason.
+type MidtermAbsent struct {
+	Seat   string `json:"seat"`
+	Reason string `json:"reason"`
+}
+
 // MidtermExam stores a whole day's exam plan; nil attendance means not yet entered.
 type MidtermExam struct {
-	Date     string    `json:"date"`
-	Subjects [8]string `json:"subjects"`
-	Expected *int      `json:"expected"`
-	Actual   *int      `json:"actual"`
-	Notes    string    `json:"notes,omitempty"`
+	Date     string          `json:"date"`
+	Subjects [8]string       `json:"subjects"`
+	Expected *int            `json:"expected"`
+	Actual   *int            `json:"actual"`
+	Notes    string          `json:"notes,omitempty"`
+	Absents  []MidtermAbsent `json:"absents,omitempty"`
 }

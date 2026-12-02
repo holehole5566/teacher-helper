@@ -38,6 +38,16 @@ func (dh *DataHandler) SaveMidtermExam(record models.MidtermExam) error {
 		record.Subjects[i] = strings.TrimSpace(record.Subjects[i])
 	}
 	record.Notes = strings.TrimSpace(record.Notes)
+	var cleanedAbsents []models.MidtermAbsent
+	for _, entry := range record.Absents {
+		seat := strings.TrimSpace(entry.Seat)
+		reason := strings.TrimSpace(entry.Reason)
+		if seat == "" && reason == "" {
+			continue
+		}
+		cleanedAbsents = append(cleanedAbsents, models.MidtermAbsent{Seat: seat, Reason: reason})
+	}
+	record.Absents = cleanedAbsents
 	dh.mu.Lock()
 	defer dh.mu.Unlock()
 	config, err := dh.loadConfigUnsafe()

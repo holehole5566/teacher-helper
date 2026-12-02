@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
-  import { Monitor, Save } from 'lucide-svelte';
-  import { GetDailyDates, GetMidtermExam, GetSettings, SaveMidtermExam } from '../../../wailsjs/go/main/App';
+  import { onMount, tick } from 'svelte';
+  import { Monitor, Save, Plus, Trash2 } from 'lucide-svelte';
+  import { GetDailyDates, GetMidtermExam, GetSettings, GetStudents, SaveMidtermExam } from '../../../wailsjs/go/main/App';
   import { models } from '../../../wailsjs/go/models';
   import { verifyAndRun } from '../stores/auth';
   import { draftGuard, markDraftSaved, requestNavigation, dirty, saving } from '../stores/draft';
@@ -16,20 +16,41 @@
   let expected: number | undefined;
   let actual: number | undefined;
   let notes = '';
+  let absents: { seat: string; reason: string }[] = [];
+  let students: { seat_number: number; name: string }[] = [];
   let times: string[] = [];
   let ready = false;
   let error = '';
-  $: draft = JSON.stringify({ date, subjects, expected, actual, notes });
+  $: draft = JSON.stringify({ date, subjects, expected, actual, notes, absents });
   $: absent = expected != null && actual != null ? expected - actual : null;
+  $: displayAbsents = absents
+    .map((entry) => ({ seat: entry.seat.trim(), reason: entry.reason.trim() }))
+    .filter((entry) => entry.seat || entry.reason);
+
+  function addAbsent() {
+    absents = [...absents, { seat: '', reason: '' }];
+  }
+
+  function removeAbsent(index: number) {
+    absents = absents.filter((_, i) => i !== index);
+  }
+
+  function formatSeat(seat: string): string {
+    const trimmed = seat.trim();
+    if (!trimmed) return '';
+    return /^\d+$/.test(trimmed) ? `${trimmed}號` : trimmed;
+  }
 
   async function load(next: string) {
     ready = false; error = ''; date = next;
     try {
-      const [record, settings] = await Promise.all([GetMidtermExam(next), GetSettings()]);
+      const [record, settings, studentList] = await Promise.all([GetMidtermExam(next), GetSettings(), GetStudents()]);
       subjects = labels.map((_, i) => record.subjects?.[i] || '');
       expected = record.expected ?? undefined;
       actual = record.actual ?? undefined;
       notes = record.notes || '';
+      absents = (record.absents || []).map((entry) => ({ seat: entry.seat || '', reason: entry.reason || '' }));
+      students = studentList || [];
       times = settings.period_times || [];
       ready = true;
     } catch (e) { error = '載入失敗，請重新載入：' + String(e); }
@@ -45,8 +66,20 @@
         if (count != null && (!Number.isInteger(count) || count < 0)) throw new Error('請填入 0 或正整數人數');
       }
       if (absent != null && absent < 0) throw new Error('實到不可大於應到');
-      const record = new models.MidtermExam({ date, subjects, expected: expected ?? null, actual: actual ?? null, notes });
+      const cleanedAbsents = absents
+        .map((entry) => ({ seat: entry.seat.trim(), reason: entry.reason.trim() }))
+        .filter((entry) => entry.seat || entry.reason);
+      const record = new models.MidtermExam({
+        date,
+        subjects,
+        expected: expected ?? null,
+        actual: actual ?? null,
+        notes,
+        absents: cleanedAbsents.map((entry) => new models.MidtermAbsent(entry)),
+      });
       await verifyAndRun(() => SaveMidtermExam(record), '儲存期中考');
+      absents = cleanedAbsents;
+      await tick();
       markDraftSaved();
     } catch (e) { error = String(e); throw e; }
   }
@@ -75,7 +108,21 @@
     <div class="empty-state">{error ? '無法顯示此日期的期中考資料。' : '載入中…'}{#if error}<button class="btn-outline" on:click={() => load(date)}>重新載入</button>{/if}</div>
   {:else if presentation}
     <div class="attendance reading" aria-label="全日出席人數">
-      <p>應到 <strong>{expected ?? '—'}</strong> 人</p><p>實到 <strong>{actual ?? '—'}</strong> 人</p><p>未到 <strong>{absent ?? '—'}</strong> 人</p>
+      <div class="attendance-summary">
+        <p>應到 <strong>{expected ?? '—'}</strong> 人</p><p>實到 <strong>{actual ?? '—'}</strong> 人</p><p>未到 <strong>{absent ?? '—'}</strong> 人</p>
+      </div>
+      {#if displayAbsents.length > 0}
+        <div class="absent-display">
+          <span class="absent-display-label">未到名單</span>
+          <ul class="absent-list" aria-label="未到座號與原因">
+            {#each displayAbsents as entry}
+              <li class="absent-chip">
+                {#if entry.seat}<span class="absent-seat">{formatSeat(entry.seat)}</span>{/if}{#if entry.reason}<span class="absent-reason">{entry.seat ? `（${entry.reason}）` : entry.reason}</span>{/if}
+              </li>
+            {/each}
+          </ul>
+        </div>
+      {/if}
     </div>
     <div class="presentation-grid">
       <div class="schedule-panel">
@@ -93,7 +140,32 @@
   {:else}
     {#key date}
       <form use:draftGuard={{ value: draft, ready, save }} on:submit|preventDefault={() => { save().catch(() => {}); }}>
-        <fieldset class="attendance"><legend>全日出席人數</legend><label for="exam-expected">應到（人）<input id="exam-expected" type="number" min="0" step="1" bind:value={expected} placeholder="尚未填寫" /></label><label for="exam-actual">實到（人）<input id="exam-actual" type="number" min="0" step="1" bind:value={actual} placeholder="尚未填寫" /></label><p>未到：{absent ?? '—'} 人</p></fieldset>
+        <fieldset class="attendance">
+          <legend>全日出席人數</legend>
+          <div class="attendance-counts">
+            <label for="exam-expected">應到（人）<input id="exam-expected" name="expected" type="number" min="0" step="1" bind:value={expected} placeholder="尚未填寫" /></label>
+            <label for="exam-actual">實到（人）<input id="exam-actual" name="actual" type="number" min="0" step="1" bind:value={actual} placeholder="尚未填寫" /></label>
+            <p>未到：{absent ?? '—'} 人</p>
+            <button type="button" class="btn-outline btn-sm add-absent-btn" on:click={addAbsent}><Plus size={14} /> 新增未到</button>
+          </div>
+          {#if absents.length > 0}
+            <div class="absent-editor-list">
+              {#each absents as entry, i}
+                <div class="absent-editor-row">
+                  <label for={'exam-absent-seat-' + i}>座號</label>
+                  <input id={'exam-absent-seat-' + i} name={'absent-seat-' + i} class="seat-input" type="text" inputmode="numeric" list="exam-seats" bind:value={entry.seat} placeholder="座號" />
+                  <label for={'exam-absent-reason-' + i}>原因</label>
+                  <input id={'exam-absent-reason-' + i} name={'absent-reason-' + i} class="reason-input" type="text" list="exam-absent-reasons" bind:value={entry.reason} placeholder="例：病假、事假" />
+                  <button type="button" class="btn-outline remove-absent-btn" aria-label={'刪除第 ' + (i + 1) + ' 筆未到紀錄'} on:click={() => removeAbsent(i)}><Trash2 size={16} /></button>
+                </div>
+              {/each}
+            </div>
+          {:else if absent != null && absent > 0}
+            <p class="description absent-hint">可點擊「新增未到」填寫未到座號與原因。</p>
+          {/if}
+        </fieldset>
+        <datalist id="exam-seats">{#each students as s}<option value={String(s.seat_number)}>{s.seat_number}號 {s.name}</option>{/each}</datalist>
+        <datalist id="exam-absent-reasons"><option value="病假" /><option value="事假" /><option value="公假" /><option value="喪假" /><option value="遲到" /></datalist>
         <table><caption class="sr-only">期中考時間表設定</caption><thead><tr><th scope="col">節次</th><th scope="col">開始時間</th><th scope="col">考試科目／自習</th></tr></thead><tbody>
           {#each labels as label, i}<tr class:rest={i === 4}><th scope="row"><label for={'exam-subject-' + i}>{label}</label></th><td>{times[i] || '未設定'}</td><td><input id={'exam-subject-' + i} type="text" list="exam-subjects" bind:value={subjects[i]} placeholder={i === 4 ? '午休' : '輸入科目或選擇自習'} /></td></tr>{/each}
         </tbody></table>
@@ -111,7 +183,59 @@
 
 <style>
   .exam-page { overflow-y: auto; }
-  .heading, .save-bar, .date-picker, .attendance { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .heading, .save-bar, .date-picker, .attendance-counts, .attendance-summary { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .attendance { display: flex; flex-direction: column; gap: 12px; border: 0; border-top: 1px solid var(--border); padding: var(--page-gap) 0; margin: 0; }
+  legend { font-weight: 600; padding-right: 12px; }
+  .attendance-counts label { display: flex; align-items: center; gap: 12px; }
+  .attendance-counts input { width: 140px; }
+  .add-absent-btn { margin-inline-start: auto; }
+  .absent-hint { font-size: calc(var(--ui-font, 14px) * 13 / 14); }
+  .absent-editor-list { display: flex; flex-direction: column; gap: 8px; }
+  .absent-editor-row {
+    display: grid;
+    grid-template-columns: auto minmax(90px, 120px) auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px 10px;
+  }
+  .absent-editor-row label { font-size: calc(var(--ui-font, 14px) * 14 / 14); color: var(--text-secondary); white-space: nowrap; }
+  .seat-input, .reason-input { width: 100%; }
+  .remove-absent-btn { padding: 8px; justify-content: center; }
+  .presentation .attendance { gap: clamp(8px, 1.2vh, 14px); padding: 8px 0 clamp(10px, 1.6vh, 20px); }
+  .presentation .attendance-summary { width: 100%; justify-content: space-around; gap: 8px 24px; }
+  .absent-display {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    padding-block-start: 4px;
+  }
+  .absent-display-label {
+    font-size: 0.72em;
+    font-weight: 600;
+    color: var(--text-secondary);
+  }
+  .absent-list {
+    list-style: none;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px 12px;
+  }
+  .absent-chip {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 2px;
+    background: #fef2f2;
+    color: #991b1b;
+    border: 1px solid #fecaca;
+    border-radius: 999px;
+    padding: 0.2em 0.7em;
+    font-size: 0.8em;
+    line-height: 1.3;
+  }
+  .absent-seat { font-weight: 700; }
+  .absent-reason { font-weight: 500; }
   .heading, .save-bar { justify-content: space-between; }
   .heading { margin-bottom: 20px; }
   .heading .page-title { margin-bottom: 4px; }
@@ -168,10 +292,6 @@
   @container workspace (max-width: 820px) {
     .presentation-grid { grid-template-columns: minmax(0, 1fr); }
   }
-  .attendance { border: 0; border-top: 1px solid var(--border); padding: var(--page-gap) 0; margin: 0; }
-  legend { font-weight: 600; padding-right: 12px; }
-  .attendance label { display: flex; align-items: center; gap: 12px; }
-  .attendance input { width: 140px; }
   table { width: 100%; table-layout:fixed; border-collapse: collapse; font-variant-numeric: tabular-nums; }
   th, td { overflow-wrap:anywhere; text-align: left; padding: 12px 16px; border-bottom: 1px solid var(--border); }
   thead { background: var(--bg-secondary); color: var(--text-secondary); }
@@ -181,19 +301,20 @@
   .error { color: var(--danger); margin-bottom: 16px; }
   .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .presentation { font-size: clamp(16px, min(2.4vw, 3vh), 36px); }
-  .presentation .attendance { justify-content: space-around; padding: 12px 0 20px; }
   .presentation strong { font-size: 1.5em; }
   .presentation th, .presentation td { padding: clamp(4px, .75vh, 12px) clamp(6px, 1vw, 18px); }
   .presentation td:last-child { font-weight: 600; overflow-wrap: anywhere; }
   @container workspace (max-width: 620px) {
     th, td { padding: 10px 6px; }
-    .attendance label { width: 100%; justify-content: space-between; }
-    .attendance input { flex: 1; max-width: 200px; }
+    .attendance-counts label { width: 100%; justify-content: space-between; }
+    .attendance-counts input { flex: 1; max-width: 200px; }
+    .absent-editor-row { grid-template-columns: auto minmax(0, 1fr) auto; }
+    .absent-editor-row .reason-input { grid-column: 2; }
+    .remove-absent-btn { grid-column: 3; grid-row: 1 / span 2; }
   }
   th:first-child { width:20%; }
   th:nth-child(2) { width:25%; }
   .presentation .page-title { font-size:clamp(24px,min(3vw,4vh),44px); }
-  .presentation .attendance { gap:8px; padding:8px 0 clamp(8px,1.5vh,20px); }
   @media(max-height:700px) {
     th, td { padding:6px 10px; }
     input { padding:6px 8px; }
@@ -201,7 +322,10 @@
   }
   @media(max-width:520px) {
     th, td { padding:8px 4px; }
-    .attendance label { width:100%; justify-content:space-between; }
-    .attendance input { flex:1; max-width:160px; }
+    .attendance-counts label { width:100%; justify-content:space-between; }
+    .attendance-counts input { flex:1; max-width:160px; }
+    .absent-editor-row { grid-template-columns: auto minmax(0, 1fr) auto; }
+    .absent-editor-row .reason-input { grid-column: 2; }
+    .remove-absent-btn { grid-column: 3; grid-row: 1 / span 2; }
   }
 </style>
