@@ -39,7 +39,6 @@
         const vol = settings.countdown_volume > 0 ? settings.countdown_volume : 0.5;
         audio.volume = vol;
 
-        // Set audio output device
         const deviceId = settings.audio_output_device || 'default';
         try {
           await (audio as any).setSinkId(deviceId);
@@ -48,7 +47,6 @@
           DebugLog(`[Countdown] setSinkId("${deviceId}") failed: ${e?.message || e}, using default`);
         }
 
-        // Log audio device info
         const sinkId = (audio as any).sinkId ?? 'unknown';
         DebugLog(`[Countdown] Audio created, volume=${vol}, sinkId="${sinkId}"`);
         try {
@@ -91,23 +89,24 @@
     ? `${minutes}:${String(secs).padStart(2, '0')}`
     : `${secs}`;
   $: progress = remaining / seconds;
+  $: urgent = remaining <= 10;
 </script>
 
-<div class="overlay">
+<div class="overlay" class:urgent>
   <div class="countdown-container">
     <div class="ring-wrapper">
       <svg viewBox="0 0 200 200" class="ring">
-        <circle cx="100" cy="100" r="90" class="ring-bg" />
+        <circle cx="100" cy="100" r="88" class="ring-bg" />
         <circle
-          cx="100" cy="100" r="90"
+          cx="100" cy="100" r="88"
           class="ring-progress"
-          style="stroke-dashoffset: {565.48 * (1 - progress)}"
+          style="stroke-dashoffset: {552.92 * (1 - progress)}"
         />
       </svg>
       <span class="time">{display}</span>
     </div>
-    <p class="label">上課倒數</p>
-    <p class="sublabel">請回到座位準備上課</p>
+    <p class="label">即將上課</p>
+    <p class="sublabel">請同學回到座位，準備好課本與文具</p>
   </div>
 </div>
 
@@ -116,59 +115,82 @@
     position: fixed;
     inset: 0;
     z-index: 99999;
-    background: rgba(15, 23, 42, 0.97);
+    background: radial-gradient(circle at 50% 42%, #143633 0%, #0d1b1e 75%);
     display: flex;
     align-items: center;
     justify-content: center;
     user-select: none;
     cursor: default;
+    transition: background 0.6s ease;
   }
+
+  .overlay.urgent {
+    background: radial-gradient(circle at 50% 42%, #451a1a 0%, #160c0c 75%);
+  }
+
   .countdown-container {
     text-align: center;
-    color: white;
+    color: #ffffff;
   }
+
   .ring-wrapper {
     position: relative;
-    width: 280px;
-    height: 280px;
-    margin: 0 auto 32px;
+    width: 310px;
+    height: 310px;
+    margin: 0 auto 36px;
   }
+
   .ring {
     width: 100%;
     height: 100%;
     transform: rotate(-90deg);
+    filter: drop-shadow(0 0 18px rgba(20, 184, 166, 0.35));
   }
+
+  .overlay.urgent .ring {
+    filter: drop-shadow(0 0 22px rgba(245, 158, 11, 0.45));
+  }
+
   .ring-bg {
     fill: none;
     stroke: rgba(255, 255, 255, 0.1);
-    stroke-width: 8;
+    stroke-width: 9;
   }
+
   .ring-progress {
     fill: none;
-    stroke: #3b82f6;
-    stroke-width: 8;
+    stroke: #2dd4bf;
+    stroke-width: 9;
     stroke-linecap: round;
-    stroke-dasharray: 565.48;
-    transition: stroke-dashoffset 1s linear;
+    stroke-dasharray: 552.92;
+    transition: stroke-dashoffset 1s linear, stroke 0.4s ease;
   }
+
+  .overlay.urgent .ring-progress {
+    stroke: #f59e0b;
+  }
+
   .time {
     position: absolute;
     inset: 0;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 80px;
-    font-weight: 700;
+    font-size: 92px;
+    font-weight: 800;
     font-variant-numeric: tabular-nums;
-    letter-spacing: -2px;
+    letter-spacing: -0.03em;
   }
+
   .label {
-    font-size: 28px;
-    font-weight: 600;
-    margin-bottom: 8px;
+    font-size: 32px;
+    font-weight: 700;
+    margin-bottom: 10px;
+    letter-spacing: 0.04em;
   }
+
   .sublabel {
-    font-size: 16px;
-    opacity: 0.6;
+    font-size: 17px;
+    color: rgba(255, 255, 255, 0.7);
   }
 </style>

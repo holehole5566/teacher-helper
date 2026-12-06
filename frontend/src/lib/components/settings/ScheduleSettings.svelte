@@ -1,13 +1,14 @@
 <script lang="ts">
   import { draftGuard, markDraftSaved } from '../../stores/draft';
-  let ready = false;
   import { onMount } from 'svelte';
   import { GetSettings, SaveSettings } from '../../../../wailsjs/go/main/App';
   import { verifyAndRun } from '../../stores/auth';
+  import { Save, Check, Plus, X } from 'lucide-svelte';
 
+  let ready = false;
   let countdownTimes: string[] = [];
-  let periodTimes: string[] = ['','','','','','','',''];
-  const periodTimeLabels = ['第1節', '第2節', '第3節', '第4節', '午休', '第5節', '第6節', '第7節'];
+  let periodTimes: string[] = ['', '', '', '', '', '', '', ''];
+  const periodTimeLabels = ['第 1 節', '第 2 節', '第 3 節', '第 4 節', '午休', '第 5 節', '第 6 節', '第 7 節'];
   let newTime = '';
   let saved = false;
 
@@ -42,7 +43,7 @@
       }, '儲存課程時間設定');
       markDraftSaved();
       saved = true;
-      setTimeout(() => { saved = false; }, 2000);
+      setTimeout(() => { saved = false; }, 2200);
     } catch (e: any) {
       if (e.message !== '驗證失敗或已取消') {
         alert('儲存失敗: ' + e.message);
@@ -50,18 +51,24 @@
     }
   }
 
-  onMount(() => { loadSettings().then(() => { ready = true; }).catch((e) => alert("載入失敗，請重新開啟此頁：" + e)); });
+  onMount(() => {
+    loadSettings()
+      .then(() => { ready = true; })
+      .catch((e) => alert('載入失敗，請重新開啟此頁：' + e));
+  });
 </script>
 
 <div class="settings-section" use:draftGuard={{ value: JSON.stringify([countdownTimes, periodTimes]), ready, save: handleSave }}>
-  <h3 class="section-title">課程時間</h3>
-  <p class="section-desc">設定每節課開始時間與倒數觸發點</p>
+  <div class="section-head">
+    <h3 class="section-title">課程時間與倒數觸發點</h3>
+    <p class="section-desc">設定每節上課開始時間，並指定上課前 1 分鐘自動彈出倒數的時間點</p>
+  </div>
 
   <div class="form-group">
-    <label>每節上課時間</label>
+    <span class="field-label">每節上課時間</span>
     <div class="period-grid">
       {#each periodTimes as _, i}
-        <div class="period-input">
+        <div class="period-input" class:lunch={i === 4}>
           <span class="period-label">{periodTimeLabels[i]}</span>
           <input type="time" bind:value={periodTimes[i]} />
         </div>
@@ -70,27 +77,38 @@
   </div>
 
   <div class="form-group">
-    <label>上課倒數時間點（到達該時間前 1 分鐘開始倒數）</label>
-    <div class="inline-form">
+    <span class="field-label">上課倒數時間點（到達前 1 分鐘自動開始 60 秒倒數）</span>
+    <div class="inline-form" style="max-width: 280px;">
       <input type="time" bind:value={newTime} />
-      <button class="btn-primary btn-sm" on:click={addTime}>新增</button>
+      <button class="btn-secondary" on:click={addTime} disabled={!newTime}>
+        <Plus size={14} />
+        新增
+      </button>
     </div>
+
     {#if countdownTimes.length > 0}
       <div class="time-tags">
         {#each countdownTimes as t}
           <span class="time-tag">
             {t}
-            <button class="tag-remove" on:click={() => removeTime(t)}>×</button>
+            <button class="tag-remove" on:click={() => removeTime(t)} title="移除">
+              <X size={12} />
+            </button>
           </span>
         {/each}
       </div>
+    {:else}
+      <p class="empty-hint">尚未設定任何倒數時間點</p>
     {/if}
   </div>
 
   <div class="form-actions">
-    <button class="btn-primary save-btn" on:click={handleSave}>儲存設定</button>
+    <button class="btn-primary save-btn" on:click={handleSave}>
+      <Save size={15} />
+      儲存設定
+    </button>
     {#if saved}
-      <span class="save-ok">已儲存</span>
+      <span class="save-ok"><Check size={15} /> 已儲存</span>
     {/if}
   </div>
 </div>
@@ -99,90 +117,125 @@
   .settings-section {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 16px;
   }
+
+  .section-head {
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+
   .section-title {
     font-size: 16px;
-    font-weight: 600;
+    font-weight: 700;
     margin: 0;
   }
+
   .section-desc {
-    font-size: 12px;
+    font-size: 12.5px;
     color: var(--text-secondary);
-    margin-bottom: 16px;
+    margin-top: 2px;
   }
+
+  .field-label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 8px;
+    color: var(--text-primary);
+  }
+
   .period-grid {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
-    gap: 8px;
-    margin-top: 6px;
+    gap: 10px;
   }
+
   .period-input {
     display: flex;
     align-items: center;
-    gap: 8px;
-    background: var(--bg-primary);
+    gap: 10px;
+    background: var(--bg-subtle);
     border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 8px 12px;
+    border-radius: 10px;
+    padding: 7px 12px;
   }
+
+  .period-input.lunch {
+    background: #fffdf5;
+    border-color: var(--warning-border);
+  }
+
   .period-label {
-    font-size: 12px;
-    font-weight: 600;
+    font-size: 12.5px;
+    font-weight: 700;
     color: var(--text-secondary);
     white-space: nowrap;
-    min-width: 36px;
+    min-width: 44px;
   }
+
+  .period-input.lunch .period-label {
+    color: #b45309;
+  }
+
   .period-input input {
     flex: 1;
     padding: 4px 6px;
-    font-size: 13px;
+    font-size: 13.5px;
+    font-variant-numeric: tabular-nums;
     border: none;
     background: transparent;
+    box-shadow: none;
   }
+
   .time-tags {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
-    margin-top: 10px;
+    margin-top: 12px;
   }
+
   .time-tag {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    background: var(--bg-primary);
-    border: 1px solid var(--border);
-    border-radius: 20px;
-    padding: 6px 12px;
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-border);
+    color: var(--accent);
+    border-radius: 999px;
+    padding: 5px 10px 5px 13px;
     font-size: 13px;
-    font-weight: 500;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
   }
+
   .tag-remove {
-    background: none;
-    border: none;
-    padding: 0 2px;
-    font-size: 16px;
-    color: var(--danger);
-    cursor: pointer;
-    line-height: 1;
+    background: transparent;
+    color: var(--accent);
+    padding: 2px;
+    border-radius: 50%;
   }
+
   .tag-remove:hover {
-    color: var(--danger-hover);
+    background: rgba(15, 118, 110, 0.15);
   }
+
+  .empty-hint {
+    font-size: 12.5px;
+    color: var(--text-tertiary);
+    margin-top: 8px;
+  }
+
   .form-actions {
     display: flex;
     align-items: center;
     gap: 12px;
-    margin-top: 8px;
+    padding-top: 4px;
   }
+
   .save-btn {
-    padding: 10px 28px;
-    font-size: 14px;
+    padding: 9px 22px;
+    font-size: 13.5px;
     font-weight: 600;
-  }
-  .save-ok {
-    color: var(--success);
-    font-size: 13px;
-    font-weight: 500;
   }
 </style>

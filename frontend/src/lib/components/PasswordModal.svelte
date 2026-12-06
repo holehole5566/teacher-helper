@@ -8,11 +8,12 @@
     submitPassword,
     cancelPrompt
   } from '../stores/auth';
-  import { X, EyeOff, Eye, TriangleAlert } from 'lucide-svelte';
+  import { X, EyeOff, Eye, TriangleAlert, ShieldCheck } from 'lucide-svelte';
 
   let passwordInput = '';
   let showPassword = false;
   let rememberMe = false;
+
   function focusInput(node: HTMLInputElement) {
     node.focus();
   }
@@ -27,19 +28,20 @@
     cancelPrompt();
     passwordInput = '';
   }
-
-
 </script>
 
 {#if $showPrompt}
   <!-- svelte-ignore a11y-click-events-have-key-events -->
   <!-- svelte-ignore a11y-no-static-element-interactions -->
   <div class="backdrop" on:click|self={$hasPassword ? handleCancel : null}>
-    <div class="modal-card">
+    <div class="modal-card" role="dialog" aria-modal="true">
       <div class="modal-header">
-        <h3>{$promptTitle}</h3>
+        <div class="title-wrap">
+          <span class="shield-badge"><ShieldCheck size={16} /></span>
+          <h3>{$promptTitle}</h3>
+        </div>
         {#if $hasPassword}
-          <button class="btn-icon close-btn" on:click={handleCancel}><X size={18} /></button>
+          <button class="btn-icon close-btn" on:click={handleCancel} aria-label="關閉"><X size={18} /></button>
         {/if}
       </div>
 
@@ -112,12 +114,12 @@
     position: fixed;
     inset: 0;
     z-index: 9999;
-    background: rgba(15, 23, 42, 0.4);
-    backdrop-filter: blur(12px);
+    background: rgba(28, 25, 23, 0.45);
+    backdrop-filter: blur(8px);
     display: flex;
     align-items: center;
     justify-content: center;
-    animation: fadeIn 0.2s ease-out;
+    animation: fadeIn 0.18s ease-out;
   }
 
   @keyframes fadeIn {
@@ -126,20 +128,20 @@
   }
 
   .modal-card {
-    background: rgba(255, 255, 255, 0.95);
-    border: 1px solid rgba(226, 232, 240, 0.8);
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
     border-radius: 16px;
-    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
-    width: 380px;
-    max-width: 90%;
+    box-shadow: var(--shadow-lg);
+    width: 390px;
+    max-width: 92vw;
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    animation: slideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    animation: slideUp 0.22s var(--ease);
   }
 
   @keyframes slideUp {
-    from { transform: translateY(16px) scale(0.98); opacity: 0; }
+    from { transform: translateY(12px) scale(0.98); opacity: 0; }
     to { transform: translateY(0) scale(1); opacity: 1; }
   }
 
@@ -147,35 +149,42 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 18px 20px;
+    padding: 16px 20px;
     border-bottom: 1px solid var(--border);
   }
 
+  .title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+
+  .shield-badge {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
   .modal-header h3 {
-    font-size: 16px;
+    font-size: 15.5px;
     font-weight: 700;
     color: var(--text-primary);
   }
 
   .close-btn {
-    width: 32px;
-    height: 32px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 50%;
-    transition: background 0.15s;
-  }
-
-  .close-btn:hover {
-    background: #f1f5f9;
+    border-radius: 8px;
   }
 
   .modal-body {
     padding: 20px;
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 14px;
   }
 
   .modal-desc {
@@ -195,35 +204,26 @@
     height: 42px;
     padding: 10px 44px 10px 14px;
     font-size: 14px;
-    border: 1.5px solid var(--border);
     border-radius: 10px;
-    transition: border-color 0.2s, box-shadow 0.2s;
-    background: #f8fafc;
+    background: var(--bg-subtle);
   }
 
   .password-input:focus {
-    border-color: var(--accent);
-    background: #fff;
-    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+    background: var(--bg-secondary);
   }
 
   .toggle-visible {
     position: absolute;
-    right: 8px;
+    right: 6px;
     background: transparent;
-    border: none;
-    padding: 8px;
-    cursor: pointer;
-    border-radius: 6px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: background 0.15s;
+    padding: 7px;
+    border-radius: 7px;
     color: var(--text-secondary);
   }
 
   .toggle-visible:hover {
-    background: #e2e8f0;
+    background: var(--bg-muted);
+    color: var(--text-primary);
   }
 
   .error-banner {
@@ -231,9 +231,9 @@
     align-items: center;
     gap: 8px;
     padding: 10px 12px;
-    background: #fef2f2;
-    border: 1px solid #fee2e2;
-    border-radius: 8px;
+    background: var(--danger-soft);
+    border: 1px solid var(--danger-border);
+    border-radius: 9px;
     color: var(--danger);
     font-size: 13px;
     font-weight: 500;
@@ -242,7 +242,6 @@
   .error-icon {
     display: inline-flex;
     align-items: center;
-    color: var(--danger);
   }
 
   .remember-label {
@@ -253,26 +252,19 @@
     color: var(--text-secondary);
     cursor: pointer;
     user-select: none;
-    padding: 2px 0;
   }
 
   .remember-label input {
     cursor: pointer;
     width: 16px;
     height: 16px;
+    accent-color: var(--accent);
   }
 
   .modal-footer {
     display: flex;
     justify-content: flex-end;
-    gap: 10px;
-    margin-top: 8px;
-  }
-
-  .modal-footer button {
-    height: 38px;
-    font-size: 13px;
-    font-weight: 600;
-    padding: 0 18px;
+    gap: 8px;
+    margin-top: 6px;
   }
 </style>

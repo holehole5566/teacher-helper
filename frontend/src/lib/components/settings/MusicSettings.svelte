@@ -1,11 +1,11 @@
 <script lang="ts">
   import { draftGuard, markDraftSaved } from '../../stores/draft';
-  let ready = false;
   import { onMount } from 'svelte';
   import { GetSettings, SaveSettings, SelectCountdownMusics, GetCountdownMusicData, ValidateRandomPool } from '../../../../wailsjs/go/main/App';
   import { verifyAndRun } from '../../stores/auth';
-  import { Square, Play, X, Volume1, Volume2 } from 'lucide-svelte';
+  import { Square, Play, X, Volume1, Volume2, Plus, Save, Check, RefreshCw, Music } from 'lucide-svelte';
 
+  let ready = false;
   type MusicTrack = { path: string; in_random: boolean };
   type CountdownTimeMusic = { time: string; mode: string; index: number };
 
@@ -145,7 +145,7 @@
       }, '儲存音樂設定');
       markDraftSaved();
       saved = true;
-      setTimeout(() => { saved = false; }, 2000);
+      setTimeout(() => { saved = false; }, 2200);
     } catch (e: any) {
       if (e.message !== '驗證失敗或已取消') {
         alert('儲存失敗: ' + e.message);
@@ -153,50 +153,67 @@
     }
   }
 
-  onMount(() => { loadSettings().then(() => { ready = true; }).catch((e) => alert("載入失敗，請重新開啟此頁：" + e)); });
+  onMount(() => {
+    loadSettings()
+      .then(() => { ready = true; })
+      .catch((e) => alert('載入失敗，請重新開啟此頁：' + e));
+  });
 </script>
 
 <div class="settings-section" use:draftGuard={{ value: JSON.stringify([countdownMusics, countdownTimeMusicMap, countdownVolume, audioOutputDevice]), ready, save: handleSave }}>
-  <h3 class="section-title">倒數音樂</h3>
-  <p class="section-desc">管理上課前倒數播放的音樂</p>
+  <div class="section-head">
+    <h3 class="section-title">倒數音樂管理</h3>
+    <p class="section-desc">選擇上課倒數時播放的 MP3 音樂、音量與輸出裝置</p>
+  </div>
 
   <div class="form-group">
-    <label>音樂清單</label>
-    <button class="btn-primary btn-sm" on:click={addMusics}>＋ 新增音樂</button>
+    <div class="label-row">
+      <span class="field-label">音樂清單</span>
+      <button class="btn-secondary btn-sm" on:click={addMusics}>
+        <Plus size={14} />
+        新增音樂檔案
+      </button>
+    </div>
+
     {#if countdownMusics.length > 0}
       <div class="music-list">
         {#each countdownMusics as track, i}
           <div class="music-row">
+            <span class="music-icon"><Music size={15} /></span>
             <span class="music-name">{track.path.split(/[/\\]/).pop()}</span>
             <label class="random-toggle">
               <input type="checkbox" bind:checked={countdownMusics[i].in_random} />
-              隨機
+              加入隨機
             </label>
-            <button class="btn-sm btn-test" on:click={() => previewTrack(i)}>
+            <button class="btn-outline btn-sm icon-only" on:click={() => previewTrack(i)} title={testAudios[i] ? '停止試聽' : '試聽'}>
               {#if testAudios[i]}
                 <Square size={12} />
               {:else}
                 <Play size={12} />
               {/if}
             </button>
-            <button class="btn-sm btn-danger" on:click={() => removeTrack(i)}><X size={12} /></button>
+            <button class="btn-icon del-btn" on:click={() => removeTrack(i)} title="移除">
+              <X size={14} />
+            </button>
           </div>
         {/each}
       </div>
-      <div class="volume-row">
+
+      <div class="volume-card">
+        <span class="vol-label">播放音量</span>
         <span class="vol-icon"><Volume1 size={16} /></span>
         <input type="range" min="0" max="1" step="0.05" bind:value={countdownVolume} />
         <span class="vol-icon"><Volume2 size={16} /></span>
         <span class="vol-value">{Math.round(countdownVolume * 100)}%</span>
       </div>
     {:else}
-      <p class="empty-hint">尚未加入任何音樂</p>
+      <div class="empty-box">尚未加入任何音樂檔案，點擊右上角新增</div>
     {/if}
   </div>
 
   {#if countdownTimes.length > 0 && countdownMusics.length > 0}
     <div class="form-group">
-      <label>各時段音樂配對</label>
+      <span class="field-label">各時段音樂配對</span>
       <div class="time-music-list">
         {#each countdownTimes as t}
           {#if timeMusicSettings[t]}
@@ -207,9 +224,9 @@
                 value={timeMusicSettings[t].mode}
                 on:change={e => onTimeMusicModeChange(t, e)}
               >
-                <option value="random">隨機</option>
-                <option value="index">指定</option>
-                <option value="none">不播放</option>
+                <option value="random">隨機播放</option>
+                <option value="index">指定曲目</option>
+                <option value="none">靜音不播放</option>
               </select>
               {#if timeMusicSettings[t].mode === 'index'}
                 <select
@@ -230,22 +247,28 @@
   {/if}
 
   <div class="form-group">
-    <label>音訊輸出裝置</label>
+    <label for="audio-device">音訊輸出裝置</label>
     <div class="inline-form">
-      <select bind:value={audioOutputDevice} style="flex:1">
+      <select id="audio-device" bind:value={audioOutputDevice} style="flex:1">
         <option value="">跟隨系統預設</option>
         {#each audioDevices as device}
           <option value={device.deviceId}>{device.label}</option>
         {/each}
       </select>
-      <button class="btn-primary btn-sm" on:click={refreshAudioDevices}>重新偵測</button>
+      <button class="btn-outline btn-sm" on:click={refreshAudioDevices}>
+        <RefreshCw size={13} />
+        重新偵測
+      </button>
     </div>
   </div>
 
   <div class="form-actions">
-    <button class="btn-primary save-btn" on:click={handleSave}>儲存設定</button>
+    <button class="btn-primary save-btn" on:click={handleSave}>
+      <Save size={15} />
+      儲存設定
+    </button>
     {#if saved}
-      <span class="save-ok">已儲存</span>
+      <span class="save-ok"><Check size={15} /> 已儲存</span>
     {/if}
   </div>
 </div>
@@ -254,141 +277,188 @@
   .settings-section {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 16px;
   }
+
+  .section-head {
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+
   .section-title {
     font-size: 16px;
-    font-weight: 600;
+    font-weight: 700;
     margin: 0;
   }
+
   .section-desc {
-    font-size: 12px;
+    font-size: 12.5px;
     color: var(--text-secondary);
-    margin-bottom: 16px;
+    margin-top: 2px;
   }
+
+  .label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+
+  .field-label {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+
   .music-list {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    margin-top: 10px;
+    gap: 8px;
   }
+
   .music-row {
     display: flex;
     align-items: center;
-    gap: 8px;
-    background: var(--bg-primary);
+    gap: 10px;
+    background: var(--bg-subtle);
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: 10px;
     padding: 8px 12px;
   }
+
+  .music-icon {
+    color: var(--accent);
+    display: inline-flex;
+  }
+
   .music-name {
     flex: 1;
     font-size: 13px;
-    color: var(--text-secondary);
+    font-weight: 500;
+    color: var(--text-primary);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+
   .random-toggle {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 5px;
     font-size: 12px;
+    color: var(--text-secondary);
     white-space: nowrap;
     cursor: pointer;
+    margin: 0 !important;
   }
-  .btn-danger {
-    background: var(--danger);
-    color: white;
-    border: none;
-    border-radius: 6px;
-    cursor: pointer;
+
+  .icon-only {
+    padding: 6px 8px;
   }
-  .btn-danger:hover {
-    background: var(--danger-hover);
+
+  .del-btn:hover {
+    background: var(--danger-soft);
+    color: var(--danger);
   }
-  .btn-test {
-    background: var(--bg-primary);
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-  }
-  .btn-test:hover {
-    background: var(--border);
-  }
-  .volume-row {
+
+  .volume-card {
     display: flex;
     align-items: center;
-    gap: 8px;
-    margin-top: 10px;
+    gap: 10px;
+    margin-top: 12px;
+    padding: 10px 14px;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border);
+    border-radius: 10px;
   }
-  .volume-row input[type="range"] {
+
+  .vol-label {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    margin-right: 4px;
+  }
+
+  .volume-card input[type="range"] {
     flex: 1;
-    max-width: 200px;
+    max-width: 220px;
+    padding: 0;
+    border: none;
+    box-shadow: none;
+    accent-color: var(--accent);
   }
+
   .vol-icon {
     display: inline-flex;
     align-items: center;
     color: var(--text-secondary);
   }
+
   .vol-value {
-    font-size: 12px;
-    color: var(--text-secondary);
-    min-width: 36px;
+    font-size: 12.5px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--accent);
+    min-width: 38px;
+    text-align: right;
   }
-  .empty-hint {
+
+  .empty-box {
+    background: var(--bg-subtle);
+    border: 1px dashed var(--border-strong);
+    border-radius: 10px;
+    padding: 20px;
+    text-align: center;
     font-size: 13px;
-    color: var(--text-secondary);
-    margin: 8px 0;
+    color: var(--text-tertiary);
   }
+
   .time-music-list {
     display: flex;
     flex-direction: column;
     gap: 8px;
     margin-top: 8px;
   }
+
   .time-music-row {
     display: flex;
     align-items: center;
     gap: 10px;
-    background: var(--bg-primary);
+    background: var(--bg-subtle);
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: 10px;
     padding: 8px 12px;
   }
+
   .tm-time {
     font-size: 13px;
-    font-weight: 600;
-    min-width: 48px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--accent);
+    min-width: 50px;
   }
+
   .tm-select {
-    font-size: 12px;
-    padding: 4px 8px;
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    background: white;
+    font-size: 12.5px;
+    padding: 6px 10px;
     cursor: pointer;
   }
+
   .tm-track {
-    max-width: 180px;
+    flex: 1;
+    max-width: 240px;
   }
+
   .form-actions {
     display: flex;
     align-items: center;
     gap: 12px;
-    margin-top: 8px;
+    padding-top: 4px;
   }
+
   .save-btn {
-    padding: 10px 28px;
-    font-size: 14px;
+    padding: 9px 22px;
+    font-size: 13.5px;
     font-weight: 600;
-  }
-  .save-ok {
-    color: var(--success);
-    font-size: 13px;
-    font-weight: 500;
   }
 </style>

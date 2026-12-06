@@ -1,10 +1,11 @@
 <script lang="ts">
   import { draftGuard, markDraftSaved } from '../stores/draft';
-  let ready = false;
   import { onMount } from 'svelte';
   import { GetMissingHomework, SaveMissingHomework, GetTimetable, GetStudents } from '../../../wailsjs/go/main/App';
   import { verifyAndRun } from '../stores/auth';
-  import { Save, CircleCheck, Trash2 } from 'lucide-svelte';
+  import { Save, CircleCheck, Trash2, Plus, ChevronDown, ChevronUp, X, Users } from 'lucide-svelte';
+
+  let ready = false;
 
   interface HomeworkRecord {
     subject: string;
@@ -22,13 +23,17 @@
   let hasChanges = false;
 
   async function load() {
-    allStudents = await GetStudents();
-    const tt = await GetTimetable();
-    records = await GetMissingHomework();
+    const [studentsData, tt, hwData] = await Promise.all([
+      GetStudents(),
+      GetTimetable(),
+      GetMissingHomework()
+    ]);
+    allStudents = studentsData || [];
+    records = hwData || [];
     originalRecords = JSON.stringify(records);
     hasChanges = false;
     const subjectSet = new Set<string>();
-    for (const day of tt) {
+    for (const day of (tt || [])) {
       for (const s of day) {
         if (s && s.trim()) subjectSet.add(s.trim());
       }
@@ -57,6 +62,7 @@
 
   function addRecord(subject: string) {
     records = [...records, { subject, students: [], note: '' }];
+    expandedPicker = records.length - 1;
     showAddDropdown = false;
     markChanged();
   }
@@ -97,34 +103,50 @@
     return s ? s.name : `${seatNumber}號`;
   }
 
-  // svelte-ignore unused-export-let
   function togglePicker(index: number) {
     expandedPicker = expandedPicker === index ? null : index;
   }
 
-  onMount(() => { load().then(() => { ready = true; }).catch((e) => alert("載入失敗，請重新開啟此頁：" + e)); });
+  onMount(() => {
+    load()
+      .then(() => { ready = true; })
+      .catch((e) => alert('載入失敗，請重新開啟此頁：' + e));
+  });
 </script>
 
+<!-- svelte-ignore a11y-click-events-have-key-events -->
+<!-- svelte-ignore a11y-no-static-element-interactions -->
+{#if showAddDropdown}
+  <div class="dropdown-backdrop" on:click={() => (showAddDropdown = false)}></div>
+{/if}
+
 <div class="page" use:draftGuard={{ value: JSON.stringify(records), ready, save: handleSave }}>
-  <div class="page-header">
-    <h2 class="page-title">作業未交管理</h2>
+  <div class="page-header-bar sticky-header">
+    <div class="page-title-group">
+      <h2 class="page-title">作業未交管理</h2>
+      <p class="page-subtitle">登記各科缺交作業同學，將同步顯示於今日總覽與展示模式</p>
+    </div>
+
     <div class="header-actions">
       {#if hasChanges}
         <button class="btn-success animate-fade" on:click={handleSave}>
-          <Save size={14} /> 儲存變更
+          <Save size={15} />
+          儲存變更
         </button>
       {/if}
       <div class="add-wrapper">
         <button class="btn-primary" on:click={() => (showAddDropdown = !showAddDropdown)}>
-          + 新增作業
+          <Plus size={15} />
+          新增作業紀錄
         </button>
         {#if showAddDropdown}
           <div class="dropdown">
+            <div class="dropdown-header">選擇科目</div>
             {#each subjects as subj}
               <button class="dropdown-item" on:click={() => addRecord(subj)}>{subj}</button>
             {/each}
             {#if subjects.length === 0}
-              <div class="dropdown-empty">請先設定課表</div>
+              <div class="dropdown-empty">請先至「課表設定」新增科目</div>
             {/if}
           </div>
         {/if}
@@ -133,24 +155,32 @@
   </div>
 
   {#if records.length === 0}
-    <div class="empty-state">
-      <span class="empty-icon"><CircleCheck size={48} /></span>
-      <p>目前沒有未交作業紀錄</p>
+    <div class="card empty-card">
+      <div class="empty-emblem">
+        <CircleCheck size={34} />
+      </div>
+      <h3>全班作業皆已繳交！</h3>
+      <p>目前沒有未交作業紀錄，點擊右上角「新增作業紀錄」即可登記。</p>
     </div>
   {:else}
     <div class="records-list">
       {#each records as record, i}
-        <div class="record-card">
+        <div class="card record-card">
           <div class="record-header">
-            <h3 class="record-subject">{record.subject}</h3>
-            <button class="btn-delete" on:click={() => deleteRecord(i)} title="刪除此紀錄"><Trash2 size={16} /></button>
+            <div class="record-title-group">
+              <span class="subject-pill">{record.subject}</span>
+              <span class="count-label">{record.students.length} 位未交</span>
+            </div>
+            <button class="btn-icon delete-btn" on:click={() => deleteRecord(i)} title="刪除此紀錄">
+              <Trash2 size={16} />
+            </button>
           </div>
 
           <div class="note-row">
             <input
               type="text"
               class="note-input"
-              placeholder="備註（選填）"
+              placeholder="新增備註，例如：習作第 12 頁、訂正考卷（選填）"
               value={record.note}
               on:input={(e) => updateNote(i, e.currentTarget.value)}
             />
@@ -160,30 +190,41 @@
             {#if record.students.length > 0}
               {#each record.students as seat}
                 <span class="student-chip">
-                  {seat}號 {getStudentName(seat)}
-                  <button class="chip-remove" on:click={() => removeStudent(i, seat)}>×</button>
+                  <span class="chip-seat">{seat}號</span>
+                  {getStudentName(seat)}
+                  <button class="chip-remove" on:click={() => removeStudent(i, seat)} title="移除">
+                    <X size={12} />
+                  </button>
                 </span>
               {/each}
             {:else}
-              <span class="no-students">尚未選擇學生</span>
+              <span class="no-students">尚未選擇未交學生</span>
             {/if}
           </div>
 
-          <button class="btn-outline btn-sm" on:click={() => togglePicker(i)}>
-            {expandedPicker === i ? '收起' : '選擇學生'}
+          <button class="btn-outline btn-sm picker-toggle" on:click={() => togglePicker(i)}>
+            <Users size={14} />
+            {expandedPicker === i ? '收起學生名單' : '點選未交學生'}
+            {#if expandedPicker === i}
+              <ChevronUp size={14} />
+            {:else}
+              <ChevronDown size={14} />
+            {/if}
           </button>
 
           {#if expandedPicker === i}
             <div class="student-grid">
               {#each allStudents as student}
-                <label class="student-checkbox">
-                  <input
-                    type="checkbox"
-                    checked={record.students.includes(student.seat_number)}
-                    on:change={() => toggleStudent(i, student.seat_number)}
-                  />
-                  <span>{student.seat_number}號 {student.name}</span>
-                </label>
+                {@const checked = record.students.includes(student.seat_number)}
+                <button
+                  type="button"
+                  class="student-toggle"
+                  class:selected={checked}
+                  on:click={() => toggleStudent(i, student.seat_number)}
+                >
+                  <span class="toggle-seat">{student.seat_number}</span>
+                  <span class="toggle-name">{student.name}</span>
+                </button>
               {/each}
             </div>
           {/if}
@@ -194,193 +235,284 @@
 </div>
 
 <style>
-  .page-header {
+  .dropdown-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 90;
+  }
+
+  .sticky-header {
     position: sticky;
-    top: 0;
-    z-index: 10;
+    top: -26px;
+    z-index: 95;
+    background: var(--bg-primary);
+    padding: 16px 0 14px;
+    margin-top: -16px;
+    margin-bottom: 18px;
+  }
+
+  .header-actions {
     display: flex;
     align-items: center;
-    gap: 16px;
-    margin-bottom: 20px;
-    padding: 8px 0 12px;
-    background: var(--bg-primary);
+    gap: 10px;
   }
-  .page-header .page-title {
-    margin-bottom: 0;
-  }
+
   .add-wrapper {
     position: relative;
   }
+
   .dropdown {
     position: absolute;
-    top: 100%;
-    left: 0;
-    margin-top: 4px;
-    background: white;
-    border: 1px solid #e2e8f0;
-    border-radius: 8px;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    top: calc(100% + 6px);
+    right: 0;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: var(--shadow-lg);
     z-index: 100;
-    min-width: 140px;
-    max-height: 240px;
+    min-width: 170px;
+    max-height: 280px;
     overflow-y: auto;
-  }
-  .dropdown-item {
-    display: block;
-    width: 100%;
-    padding: 10px 16px;
-    text-align: left;
-    background: none;
-    border: none;
-    font-size: 14px;
-    cursor: pointer;
-    font-family: inherit;
-  }
-  .dropdown-item:hover {
-    background: #f1f5f9;
-  }
-  .dropdown-empty {
-    padding: 10px 16px;
-    color: var(--text-secondary);
-    font-size: 13px;
+    padding: 6px;
   }
 
-  .empty-state {
-    text-align: center;
-    padding: 60px 20px;
-    color: var(--text-secondary);
+  .dropdown-header {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-tertiary);
+    padding: 6px 10px 4px;
   }
-  .empty-icon {
-    font-size: 48px;
-    display: block;
-    margin-bottom: 12px;
+
+  .dropdown-item {
+    display: flex;
+    justify-content: flex-start;
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-primary);
+    font-size: 13.5px;
+    font-weight: 500;
+  }
+
+  .dropdown-item:hover {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  .dropdown-empty {
+    padding: 10px;
+    color: var(--text-secondary);
+    font-size: 12.5px;
+  }
+
+  .empty-card {
+    text-align: center;
+    padding: 56px 24px;
+    max-width: 560px;
+  }
+
+  .empty-emblem {
+    width: 64px;
+    height: 64px;
+    border-radius: 18px;
+    background: var(--success-soft);
+    border: 1px solid var(--success-border);
+    color: var(--success-bright);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 16px;
+  }
+
+  .empty-card h3 {
+    font-size: 18px;
+    font-weight: 700;
+    margin-bottom: 6px;
+  }
+
+  .empty-card p {
+    color: var(--text-secondary);
+    font-size: 13.5px;
   }
 
   .records-list {
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 14px;
   }
+
   .record-card {
-    background: white;
-    border: 1px solid #e2e8f0;
-    border-left: 4px solid #ef4444;
-    border-radius: 12px;
-    padding: 20px;
+    padding: 18px 20px;
   }
+
   .record-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
     margin-bottom: 12px;
   }
-  .record-subject {
-    font-size: 16px;
+
+  .record-title-group {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .subject-pill {
+    background: var(--danger-soft);
+    color: #9f1239;
+    border: 1px solid var(--danger-border);
+    padding: 4px 12px;
+    border-radius: 8px;
+    font-size: 14px;
     font-weight: 700;
-    color: var(--text-primary);
   }
-  .btn-delete {
-    background: none;
-    border: none;
-    font-size: 18px;
-    cursor: pointer;
-    opacity: 0.6;
-    transition: opacity 0.15s;
+
+  .count-label {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text-secondary);
   }
-  .btn-delete:hover {
-    opacity: 1;
+
+  .delete-btn {
+    color: var(--text-tertiary);
+  }
+
+  .delete-btn:hover {
+    background: var(--danger-soft);
+    color: var(--danger);
   }
 
   .note-row {
     margin-bottom: 12px;
   }
+
   .note-input {
     width: 100%;
-    padding: 8px 12px;
-    border: 1px solid #e2e8f0;
-    border-radius: 6px;
-    font-size: 13px;
-    font-family: inherit;
+    background: var(--bg-subtle);
   }
+
   .note-input:focus {
-    outline: none;
-    border-color: var(--accent);
+    background: var(--bg-secondary);
   }
 
   .selected-students {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: 6px;
     margin-bottom: 12px;
-    min-height: 32px;
+    min-height: 30px;
   }
+
   .student-chip {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
-    background: #fee2e2;
-    color: #991b1b;
-    padding: 4px 10px;
-    border-radius: 6px;
+    gap: 5px;
+    background: #fff1f2;
+    border: 1px solid #fecdd3;
+    color: #9f1239;
+    padding: 4px 8px 4px 10px;
+    border-radius: 8px;
     font-size: 13px;
     font-weight: 600;
   }
-  .chip-remove {
-    background: none;
-    border: none;
-    color: #991b1b;
-    font-size: 16px;
-    cursor: pointer;
-    padding: 0 2px;
-    line-height: 1;
+
+  .chip-seat {
+    font-size: 11.5px;
+    opacity: 0.8;
+    font-variant-numeric: tabular-nums;
   }
+
+  .chip-remove {
+    background: transparent;
+    color: #9f1239;
+    padding: 2px;
+    border-radius: 4px;
+  }
+
+  .chip-remove:hover {
+    background: #fecdd3;
+  }
+
   .no-students {
-    color: var(--text-secondary);
+    color: var(--text-tertiary);
     font-size: 13px;
+  }
+
+  .picker-toggle {
+    font-weight: 600;
   }
 
   .student-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-    gap: 6px;
-    margin-top: 10px;
+    grid-template-columns: repeat(auto-fill, minmax(126px, 1fr));
+    gap: 7px;
+    margin-top: 12px;
     padding: 12px;
-    background: #f8fafc;
-    border-radius: 8px;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border);
+    border-radius: 12px;
   }
-  .student-checkbox {
+
+  .student-toggle {
     display: flex;
     align-items: center;
-    gap: 6px;
+    justify-content: flex-start;
+    gap: 7px;
+    padding: 7px 10px;
+    border-radius: 9px;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    color: var(--text-primary);
     font-size: 13px;
-    cursor: pointer;
-  }
-  .student-checkbox input {
-    cursor: pointer;
+    font-weight: 500;
   }
 
-  .header-actions {
-    display: flex;
+  .student-toggle:hover {
+    border-color: var(--border-strong);
+  }
+
+  .student-toggle.selected {
+    background: #fff1f2;
+    border-color: #fda4af;
+    color: #9f1239;
+    font-weight: 600;
+  }
+
+  .toggle-seat {
+    min-width: 22px;
+    height: 22px;
+    padding: 0 5px;
+    border-radius: 6px;
+    background: var(--bg-muted);
+    color: var(--text-secondary);
+    font-size: 11px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    display: inline-flex;
     align-items: center;
-    gap: 12px;
-    margin-left: auto;
+    justify-content: center;
   }
 
-  .btn-success {
-    background: var(--success);
-    color: white;
+  .student-toggle.selected .toggle-seat {
+    background: #e11d48;
+    color: #ffffff;
   }
 
-  .btn-success:hover {
-    background: #16a34a;
+  .toggle-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .animate-fade {
-    animation: fadeIn 0.2s ease-out;
+    animation: fadeIn 0.2s var(--ease);
   }
 
   @keyframes fadeIn {
-    from { opacity: 0; transform: scale(0.95); }
+    from { opacity: 0; transform: scale(0.96); }
     to { opacity: 1; transform: scale(1); }
   }
 </style>

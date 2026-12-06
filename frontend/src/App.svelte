@@ -84,6 +84,12 @@
     checkPasswordStatus();
     EventsOn('countdown-trigger', onCountdownTrigger);
     window.addEventListener('keydown', handleKeydown);
+    const hash = window.location.hash.replace(/^#/, '');
+    if (hash === 'display') {
+      showDisplay = true;
+    } else if (['home', 'students', 'settings', 'holidays', 'timetable', 'missingHomework'].includes(hash)) {
+      currentPage = hash;
+    }
   });
 
   onDestroy(() => {
@@ -100,7 +106,7 @@
 {/if}
 
 {#if showDisplay}
-  <DisplayMode />
+  <DisplayMode onExit={exitDisplayMode} />
 {:else}
   <div class="navigation" inert={$saving || $leavePrompt}>
     <Sidebar {currentPage} onNavigate={handleNavigate} />
@@ -108,7 +114,7 @@
 
   <main class="main-content" inert={$saving || $leavePrompt}>
     {#if currentPage === 'home'}
-      <HomePage bind:this={homeRef} />
+      <HomePage bind:this={homeRef} onOpenDisplay={enterDisplayMode} />
     {:else if currentPage === 'students'}
       <StudentsPage />
     {:else if currentPage === 'settings'}
