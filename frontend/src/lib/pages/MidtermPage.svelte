@@ -250,15 +250,40 @@
   .notes-editor label { display: block; font-weight: 600; margin-block-end: 6px; }
   .field-help { margin-block-end: 10px; font-size: calc(var(--ui-font, 14px) * 14 / 14); }
   .notes-editor textarea { display: block; inline-size: 100%; resize: vertical; line-height: 1.6; }
+  .exam-page.presentation {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .exam-page.presentation > .heading,
+  .exam-page.presentation > .attendance,
+  .exam-page.presentation > .error {
+    flex-shrink: 0;
+  }
   .presentation-grid {
+    flex: 1 1 0%;
+    min-height: 440px;
     display: grid;
     grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    grid-template-rows: minmax(0, 1fr);
     gap: clamp(16px, 2vw, 32px);
     align-items: stretch;
   }
-  .schedule-panel { min-inline-size: 0; }
+  .schedule-panel {
+    min-inline-size: 0;
+    min-block-size: 0;
+    height: 100%;
+    container: schedule / size;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
   .notes-panel {
     min-inline-size: 0;
+    min-block-size: 0;
     display: flex;
     flex-direction: column;
     gap: clamp(10px, 1.4vh, 18px);
@@ -289,9 +314,6 @@
     color: var(--text-secondary);
     font-size: 0.8em;
   }
-  @container workspace (max-width: 820px) {
-    .presentation-grid { grid-template-columns: minmax(0, 1fr); }
-  }
   table { width: 100%; table-layout:fixed; border-collapse: collapse; font-variant-numeric: tabular-nums; }
   th, td { overflow-wrap:anywhere; text-align: left; padding: 12px 16px; border-bottom: 1px solid var(--border); }
   thead { background: var(--bg-secondary); color: var(--text-secondary); }
@@ -302,8 +324,70 @@
   .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .presentation { font-size: clamp(16px, min(2.4vw, 3vh), 36px); }
   .presentation strong { font-size: 1.5em; }
-  .presentation th, .presentation td { padding: clamp(4px, .75vh, 12px) clamp(6px, 1vw, 18px); }
+  .schedule-panel table {
+    height: 100%;
+    font-size: clamp(1.4rem, 0.5rem + min(2vw, 3dvh), 3.5rem);
+  }
+  .schedule-panel thead {
+    height: 1px;
+    background: var(--bg-primary);
+  }
+  .schedule-panel th,
+  .schedule-panel td {
+    padding: clamp(8px, 1.4dvh, 22px) clamp(12px, 1.6dvw, 28px);
+    vertical-align: middle;
+  }
+  .schedule-panel thead th {
+    font-size: 0.72em;
+    font-weight: 600;
+    color: var(--text-secondary);
+    border-bottom: 2px solid var(--border);
+    padding-block: clamp(8px, 1dvh, 18px);
+  }
+  .schedule-panel tbody th {
+    font-size: 1em;
+    font-weight: 700;
+    color: var(--text-primary);
+  }
+  .schedule-panel tbody tr.rest {
+    background: #f1f5f9;
+  }
+  .schedule-panel tbody tr:last-child th,
+  .schedule-panel tbody tr:last-child td {
+    border-bottom: none;
+  }
+  .schedule-panel tbody tr:hover th,
+  .schedule-panel tbody tr:hover td {
+    background: transparent;
+  }
+  @supports (font-size: 1cqb) {
+    .schedule-panel table {
+      font-size: clamp(1.4rem, 0.5rem + min(2.6cqi, 3.8cqb), 3.5rem);
+    }
+    .schedule-panel th,
+    .schedule-panel td {
+      padding: clamp(8px, 1.6cqb, 24px) clamp(12px, 2.2cqi, 32px);
+    }
+    .schedule-panel thead th {
+      padding-block: clamp(8px, 1.2cqb, 18px);
+    }
+  }
   .presentation td:last-child { font-weight: 600; overflow-wrap: anywhere; }
+  @container workspace (max-width: 820px) {
+    .presentation-grid {
+      flex: none;
+      min-height: auto;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto auto;
+    }
+    .schedule-panel {
+      height: auto;
+      container-type: inline-size;
+    }
+    .schedule-panel table {
+      height: auto;
+    }
+  }
   @container workspace (max-width: 620px) {
     th, td { padding: 10px 6px; }
     .attendance-counts label { width: 100%; justify-content: space-between; }
