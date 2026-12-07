@@ -36,10 +36,10 @@
 <style>
   .clock {
     display: inline-block;
-    font-size: clamp(28px, min(2.8vw, 4.5vh), 46px);
-    font-weight: 700;
+    font-size: clamp(1.45rem, 1rem + min(1.2dvw, 2dvh), 2.5rem);
+    font-weight: 800;
     line-height: 1;
-    letter-spacing: 0.02em;
+    letter-spacing: 0.03em;
     font-variant-numeric: tabular-nums;
     color: var(--text-primary);
     white-space: nowrap;
@@ -47,6 +47,7 @@
   }
 
   .clock.presentation {
-    font-size: clamp(38px, min(4.8vw, 7vh), 76px);
+    font-size: clamp(1.9rem, 1.1rem + min(2.2dvw, 3.4dvh), 3.6rem);
+    color: var(--accent);
   }
 </style>

@@ -15,22 +15,42 @@
   import HolidaysPage from './lib/pages/HolidaysPage.svelte';
   import TimetablePage from './lib/pages/TimetablePage.svelte';
   import MissingHomeworkPage from './lib/pages/MissingHomeworkPage.svelte';
-  import { ExportSchedule, GetSettings, SetFullscreen, ReportError, DebugLog } from '../wailsjs/go/main/App';
+  import { ExportSchedule, SetFullscreen, ReportError, DebugLog } from '../wailsjs/go/main/App';
   import { EventsOn, EventsOff } from '../wailsjs/runtime/runtime';
   import { checkPasswordStatus } from './lib/stores/auth';
+
+  type DisplayTab = 'home' | 'contact' | 'exam';
 
   let currentPage = 'home';
   let homeRef: HomePage;
   let showCountdown = false;
   let showDisplay = false;
-  let contactDisplay = false;
-  let examDisplay = false;
+  let displayTab: DisplayTab = 'home';
   let examDate = '';
-  function showExam(date: string) { examDate = date; examDisplay = true; contactDisplay = false; enterDisplayMode(); }
   let contactDate = '';
   let homeDate = '';
-  function showContact(date: string) { contactDate = date; contactDisplay = true; examDisplay = false; enterDisplayMode(); }
   let countdownTriggerTime = '';
+
+  function showExam(date: string) {
+    examDate = date;
+    displayTab = 'exam';
+    enterDisplayMode();
+  }
+
+  function showContact(date: string) {
+    contactDate = date;
+    displayTab = 'contact';
+    enterDisplayMode();
+  }
+
+  function showHomeDisplay() {
+    displayTab = 'home';
+    enterDisplayMode();
+  }
+
+  function handleDisplayModeChange(next: DisplayTab) {
+    displayTab = next;
+  }
 
   function onCountdownTrigger(triggerTime: string) {
     if (showCountdown) return;
@@ -82,7 +102,10 @@
       return;
     }
     if (page === 'display') {
-      requestNavigation(() => { contactDisplay = false; examDisplay = false; enterDisplayMode(); });
+      requestNavigation(() => {
+        displayTab = currentPage === 'contactBook' ? 'contact' : currentPage === 'midterm' ? 'exam' : 'home';
+        enterDisplayMode();
+      });
       return;
     }
     if (page === currentPage) return;
@@ -109,38 +132,53 @@
 {/if}
 
 {#if showDisplay}
-  <DisplayMode exam={examDisplay} contact={contactDisplay} date={examDisplay ? examDate : contactDisplay ? contactDate : homeDate} onDateChange={(date) => homeDate = date} onExit={exitDisplayMode} />
+  <DisplayMode
+    mode={displayTab}
+    date={displayTab === 'exam' ? examDate : displayTab === 'contact' ? contactDate : homeDate}
+    onDateChange={(date) => {
+      if (displayTab === 'home') homeDate = date;
+      else if (displayTab === 'contact') contactDate = date;
+      else if (displayTab === 'exam') examDate = date;
+    }}
+    onModeChange={handleDisplayModeChange}
+    onExit={exitDisplayMode}
+  />
 {:else}
   <div class="app-shell">
-  <div class="navigation" inert={$saving || $leavePrompt}>
-    <Sidebar {currentPage} onNavigate={handleNavigate} />
-  </div>
+    <div class="navigation" inert={$saving || $leavePrompt}>
+      <Sidebar {currentPage} onNavigate={handleNavigate} />
+    </div>
 
-  <main class="main-content" inert={$saving || $leavePrompt}>
-    {#if currentPage === 'home'}
-      <HomePage bind:this={homeRef} bind:selectedDate={homeDate} />
-    {:else if currentPage === 'contactBook'}
-      <ContactBookPage initialDate={contactDate} onDisplay={showContact} />
-    {:else if currentPage === 'midterm'}
-      <MidtermPage initialDate={examDate} onDisplay={showExam} />
-    {:else if currentPage === 'students'}
-      <StudentsPage />
-    {:else if currentPage === 'settings'}
-      <SettingsPage />
-    {:else if currentPage === 'holidays'}
-      <HolidaysPage />
-    {:else if currentPage === 'timetable'}
-      <TimetablePage />
-    {:else if currentPage === 'missingHomework'}
-      <MissingHomeworkPage />
-    {/if}
-  </main>
+    <main class="main-content" inert={$saving || $leavePrompt}>
+      {#if currentPage === 'home'}
+        <HomePage
+          bind:this={homeRef}
+          bind:selectedDate={homeDate}
+          onDisplay={showHomeDisplay}
+          onNavigate={handleNavigate}
+        />
+      {:else if currentPage === 'contactBook'}
+        <ContactBookPage initialDate={contactDate} onDisplay={showContact} />
+      {:else if currentPage === 'midterm'}
+        <MidtermPage initialDate={examDate} onDisplay={showExam} />
+      {:else if currentPage === 'students'}
+        <StudentsPage />
+      {:else if currentPage === 'settings'}
+        <SettingsPage />
+      {:else if currentPage === 'holidays'}
+        <HolidaysPage />
+      {:else if currentPage === 'timetable'}
+        <TimetablePage />
+      {:else if currentPage === 'missingHomework'}
+        <MissingHomeworkPage />
+      {/if}
+    </main>
   </div>
 {/if}
 
 <style>
   .app-shell {
-    --ui-font: clamp(14px, calc(10px + 0.35vw), 20px);
+    --ui-font: clamp(14px, 0.72rem + 0.35dvw, 19px);
     display: flex;
     width: 100%;
     height: 100%;
